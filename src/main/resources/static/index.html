@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GPS Driver Simulation</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    
+    <style>
+        #map { height: 90vh; width: 100%; }
+        .controls { padding: 10px; background: #f4f4f4; display: flex; gap: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="controls">
+    <button onclick="startDriverSimulation()">Start Simulation Drive</button>
+    <span id="status">Disconnected</span>
+</div>
+
+<div id="map"></div>
+
+<script>
+    const driverId = "driver-101";
+    let stompClient = null;
+    let driverMarker = null;
+
+    // 1. Initialize Leaflet Map
+    const map = L.map('map').setView([-26.201452, 28.045488], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Car Icon
+    const carIcon = L.icon({
+        iconUrl: 'https://cdn-icons-png.flaticon.com/512/3097/3097180.png',
+        iconSize: [36, 36],
+        iconAnchor: [18, 18]
+    });
+
+    // 2. STOMP Connection Setup
+    const socket = new SockJS('http://localhost:8080/ws-endpoint');
+    stompClient = new StompJs.Client({
+        webSocketFactory: () => socket,
+        onConnect: () => {
+            document.getElementById('status').innerText = "Connected";
+            
+            // Subscribe to position topic
+            stompClient.subscribe(`/topic/driver/${driverId}/location`, (message) => {
+                const data = JSON.parse(message.body);
+                updateDriverPosition(data);
+            });
+        }
+    });
+
+    stompClient.activate();
+
+    function updateDriverPosition(data) {
+        const latLng = [data.latitude, data.longitude];
+
+        if (!driverMarker) {
+            driverMarker = L.marker(latLng, { icon: carIcon }).addTo(map);
+        } else {
+            driverMarker.setLatLng(latLng);
+        }
+
+        // Rotate car icon element smoothly via CSS transforms
+        const iconElement = driverMarker.getElement();
+        if (iconElement) {
+            iconElement.style.transformOrigin = 'center center';
+            iconElement.style.transform += ` rotate(${data.bearing}deg)`;
+        }
+
+        map.panTo(latLng);
+
+        if (data.isFinished) {
+            console.log("Trip Completed!");
+        }
+    }
+
+    // 3. Trigger simulation from InitLoc -> EndLoc
+    function startDriverSimulation() {
+        if (!stompClient || !stompClient.connected) return;
+
+        const routePayload = {
+            startLat: -33.9144,
+            startLng: 18.4239,
+            endLat: -22.2244,
+            endLng: 29.9867
+        };
+
+        stompClient.publish({
+            destination: `/app/driver/${driverId}/navigate`,
+            body: JSON.stringify(routePayload)
+        });
+    }
+</script>
+
+</body>
+</html>

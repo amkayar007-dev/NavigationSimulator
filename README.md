@@ -152,10 +152,3 @@ The unit tests cover:
 * **`DriverSimulationServiceTest`**: Immediate completion on single-point routes, empty-route no-op behavior, and safe `stopSimulation` handling.
 * **`DriverSimulationControllerTest`**: Delegation of `@MessageMapping` navigation requests to `DriverSimulationService`.
 
-## Repository Hygiene
-
-Before committing changes, ensure your `.gitignore` excludes build artifacts (`target/`) and local IDE metadata (`.project`, `.classpath`, `.settings/`).
-
-## License
-
-This project is open for educational and portfolio use. Add a `LICENSE` file if you plan to distribute it under a specific license (e.g., MIT).
